@@ -12,6 +12,7 @@ using Robust.Shared.IoC;
 using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
+using Robust.Shared.Map.Events;
 using Robust.Shared.Maths;
 using Robust.Shared.Utility;
 
@@ -234,6 +235,7 @@ namespace Robust.Server.Console.Commands
     public sealed class LoadMap : LocalizedCommands
     {
         [Dependency] private readonly IEntitySystemManager _system = default!;
+        [Dependency] private readonly IEntityManager _entities = default!;
         [Dependency] private readonly IResourceManager _resource = default!;
 
         public override string Command => "loadmap";
@@ -329,10 +331,18 @@ namespace Robust.Server.Console.Commands
             var opts = new DeserializationOptions {StoreYamlUids = storeUids};
 
             var path = new ResPath(args[1]);
-            _system.GetEntitySystem<MapLoaderSystem>().TryLoadMapWithId(mapId, path, out _, out _, opts, offset, rot);
+            _system.GetEntitySystem<MapLoaderSystem>().TryLoadMapWithId(mapId, path, out var mapEnt, out _, opts, offset, rot);
 
             if (sys.MapExists(mapId))
+            {
                 shell.WriteLine(Loc.GetString("cmd-loadmap-success", ("mapId", mapId), ("path", args[1])));
+
+                if (mapEnt is { } loadedMap)
+                {
+                    var ev = new MapLoadCommandEvent(loadedMap, path, offset, rot, opts);
+                    _entities.EventBus.RaiseEvent(EventSource.Local, ev);
+                }
+            }
             else
                 shell.WriteLine(Loc.GetString("cmd-loadmap-error", ("path", args[1])));
         }

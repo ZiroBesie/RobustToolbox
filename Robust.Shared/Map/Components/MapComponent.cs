@@ -23,6 +23,14 @@ namespace Robust.Shared.Map.Components
 
         [DataField, Access(typeof(SharedMapSystem), typeof(MapManager))]
         public bool MapInitialized;
+
+        /// <summary>
+        /// If true, <see cref="SharedMapSystem.InitializeMap"/> will not automatically unpause this map.
+        /// Used by content for z-level maps, which must stay paused until the whole network is explicitly
+        /// unpaused (e.g. by the <c>znetwork-init</c> command).
+        /// </summary>
+        [ViewVariables]
+        public bool KeepPausedOnInit;
     }
 
     /// <summary>

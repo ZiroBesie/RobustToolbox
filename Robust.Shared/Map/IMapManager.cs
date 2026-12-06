@@ -156,19 +156,20 @@ namespace Robust.Shared.Map
             EntityUid mapEnt,
             Vector2 worldPos,
             out EntityUid uid,
-            [NotNullWhen(true)] out MapGridComponent? grid);
+            [NotNullWhen(true)] out MapGridComponent? grid,
+            bool allowSoleGridFallback = true);
 
         /// <summary>
         /// Attempts to find the map grid under the map location.
         /// </summary>
         public bool TryFindGridAt(MapId mapId, Vector2 worldPos, out EntityUid uid,
-            [NotNullWhen(true)] out MapGridComponent? grid);
+            [NotNullWhen(true)] out MapGridComponent? grid, bool allowSoleGridFallback = true);
 
         /// <summary>
         /// Attempts to find the map grid under the map location.
         /// </summary>
         public bool TryFindGridAt(MapCoordinates mapCoordinates, out EntityUid uid,
-            [NotNullWhen(true)] out MapGridComponent? grid);
+            [NotNullWhen(true)] out MapGridComponent? grid, bool allowSoleGridFallback = true);
 
         #endregion
 

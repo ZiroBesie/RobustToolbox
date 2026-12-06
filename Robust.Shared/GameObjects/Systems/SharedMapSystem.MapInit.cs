@@ -52,7 +52,7 @@ public abstract partial class SharedMapSystem
 
         RecursiveMapInit(map.Owner);
 
-        if (unpause)
+        if (unpause && !map.Comp.KeepPausedOnInit)
             SetPaused(map, false);
     }
 

@@ -25,24 +25,35 @@ namespace Robust.Client.Placement.Modes
             {
                 var viewportSize = (Vector2)pManager.Clyde.ScreenSize;
 
-                var gridUid = pManager.EntityManager.System<SharedTransformSystem>().GetGrid(MouseCoords);
+                var transformSystem = pManager.EntityManager.System<SharedTransformSystem>();
+                var mapSystem = pManager.EntityManager.System<SharedMapSystem>();
+                var gridUid = transformSystem.GetGrid(MouseCoords);
+                var eyePosition = pManager.EyeManager.ScreenToMap(Vector2.Zero);
 
-                var gridPosition = pManager.EntityManager.System<SharedMapSystem>().MapToGrid(gridUid!.Value, pManager.EyeManager.ScreenToMap(Vector2.Zero));
-
-                var gridstart = pManager.EyeManager.CoordinatesToScreen(
-                    gridPosition.WithPosition(new Vector2(MathF.Floor(gridPosition.X), MathF.Floor(gridPosition.Y))));
-
-                for (var a = gridstart.X; a < viewportSize.X; a += SnapSize * EyeManager.PixelsPerMeter) //Iterate through screen creating gridlines
+                // The placement grid can belong to a different map than the current eye, for example while
+                // rendering a z-level pass. MapToGrid would throw in that case, so just skip the grid lines.
+                if (gridUid is { } gridId &&
+                    gridId.IsValid() &&
+                    pManager.EntityManager.TryGetComponent<TransformComponent>(gridId, out var gridXform) &&
+                    gridXform.MapID == eyePosition.MapId)
                 {
-                    var from = ScreenToWorld(new Vector2(a, 0));
-                    var to = ScreenToWorld(new Vector2(a, viewportSize.Y));
-                    args.WorldHandle.DrawLine(from, to, new Color(0, 0, 0.3f));
-                }
-                for (var a = gridstart.Y; a < viewportSize.Y; a += SnapSize * EyeManager.PixelsPerMeter)
-                {
-                    var from = ScreenToWorld(new Vector2(0, a));
-                    var to = ScreenToWorld(new Vector2(viewportSize.X, a));
-                    args.WorldHandle.DrawLine(from, to, new Color(0, 0, 0.3f));
+                    var gridPosition = mapSystem.MapToGrid(gridId, eyePosition);
+
+                    var gridstart = pManager.EyeManager.CoordinatesToScreen(
+                        gridPosition.WithPosition(new Vector2(MathF.Floor(gridPosition.X), MathF.Floor(gridPosition.Y))));
+
+                    for (var a = gridstart.X; a < viewportSize.X; a += SnapSize * EyeManager.PixelsPerMeter) //Iterate through screen creating gridlines
+                    {
+                        var from = ScreenToWorld(new Vector2(a, 0));
+                        var to = ScreenToWorld(new Vector2(a, viewportSize.Y));
+                        args.WorldHandle.DrawLine(from, to, new Color(0, 0, 0.3f));
+                    }
+                    for (var a = gridstart.Y; a < viewportSize.Y; a += SnapSize * EyeManager.PixelsPerMeter)
+                    {
+                        var from = ScreenToWorld(new Vector2(0, a));
+                        var to = ScreenToWorld(new Vector2(viewportSize.X, a));
+                        args.WorldHandle.DrawLine(from, to, new Color(0, 0, 0.3f));
+                    }
                 }
             }
 

@@ -271,7 +271,8 @@ internal partial class MapManager
         EntityUid mapEnt,
         Vector2 worldPos,
         out EntityUid uid,
-        [NotNullWhen(true)] out MapGridComponent? grid)
+        [NotNullWhen(true)] out MapGridComponent? grid,
+        bool allowSoleGridFallback = true)
     {
         var rangeVec = new Vector2(0.2f, 0.2f);
 
@@ -316,11 +317,55 @@ internal partial class MapManager
             return false;
         }, approx: true, includeMap: false);
 
-        if (state.grid == null && _gridQuery.TryGetComponent(mapEnt, out var mapGrid))
+        if (state.grid == null)
         {
-            uid = mapEnt;
-            grid = mapGrid;
-            return true;
+            if (_gridQuery.TryGetComponent(mapEnt, out var mapGrid))
+            {
+                uid = mapEnt;
+                grid = mapGrid;
+                return true;
+            }
+
+            // Maps can also keep their tiles on a single child grid, for example freshly created z-levels that do
+            // not have any tiles yet. Those grids are not found by the chunk lookup above, so fall back to the
+            // map's only grid just like the map-owned grid case. This keeps placement and coordinate snapping
+            // working on empty mapping levels.
+            if (allowSoleGridFallback &&
+                EntityManager.TryGetComponent<TransformComponent>(mapEnt, out var mapXform))
+            {
+                EntityUid childGridUid = default;
+                MapGridComponent? childGrid = null;
+                var childGridCount = 0;
+                var children = mapXform.ChildEnumerator;
+
+                while (children.MoveNext(out var child))
+                {
+                    if (!_gridQuery.TryComp(child, out var gridComp))
+                        continue;
+
+                    childGridCount++;
+                    if (childGridCount > 1)
+                        break;
+
+                    childGridUid = child;
+                    childGrid = gridComp;
+                }
+
+                // Only do this for empty grids or paused maps; populated live maps keep their previous
+                // "no grid under cursor" behaviour so tools do not snap to a distant grid across space.
+                // Paused maps are the mapping editor's working maps, where placing tiles on empty space is
+                // expected and the map's only grid is the one being edited.
+                var paused = EntityManager.TryGetComponent<MapComponent>(mapEnt, out var mapComp) &&
+                             mapComp.MapPaused;
+                if (childGridCount == 1 &&
+                    childGrid is { } soleChild &&
+                    (soleChild.ChunkCount == 0 || paused))
+                {
+                    uid = childGridUid;
+                    grid = soleChild;
+                    return true;
+                }
+            }
         }
 
         uid = state.uid;
@@ -331,10 +376,10 @@ internal partial class MapManager
     /// <summary>
     /// Attempts to find the map grid under the map location.
     /// </summary>
-    public bool TryFindGridAt(MapId mapId, Vector2 worldPos, out EntityUid uid, [NotNullWhen(true)] out MapGridComponent? grid)
+    public bool TryFindGridAt(MapId mapId, Vector2 worldPos, out EntityUid uid, [NotNullWhen(true)] out MapGridComponent? grid, bool allowSoleGridFallback = true)
     {
         if (_mapSystem.TryGetMap(mapId, out var map))
-            return TryFindGridAt(map.Value, worldPos, out uid, out grid);
+            return TryFindGridAt(map.Value, worldPos, out uid, out grid, allowSoleGridFallback);
 
         uid = default;
         grid = null;
@@ -344,9 +389,9 @@ internal partial class MapManager
     /// <summary>
     /// Attempts to find the map grid under the map location.
     /// </summary>
-    public bool TryFindGridAt(MapCoordinates mapCoordinates, out EntityUid uid, [NotNullWhen(true)] out MapGridComponent? grid)
+    public bool TryFindGridAt(MapCoordinates mapCoordinates, out EntityUid uid, [NotNullWhen(true)] out MapGridComponent? grid, bool allowSoleGridFallback = true)
     {
-        return TryFindGridAt(mapCoordinates.MapId, mapCoordinates.Position, out uid, out grid);
+        return TryFindGridAt(mapCoordinates.MapId, mapCoordinates.Position, out uid, out grid, allowSoleGridFallback);
     }
 
     #endregion
